@@ -1,0 +1,50 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Kiss Party 💋</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--muted:#b9adc5}*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% 0,#45203f,#100d18 48%);color:#fff;font:16px system-ui;min-height:100vh}
+main{max-width:560px;margin:auto;padding:20px 16px 40px}.top{display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:25px;font-weight:900}.pill,.player{background:#ffffff18;border:1px solid #ffffff20;border-radius:99px;padding:8px 12px}
+h1{font-size:29px;margin:26px 0 5px}p,.muted{color:var(--muted)}.panel{background:#21192cdd;border:1px solid #ffffff18;border-radius:22px;padding:18px;margin:16px 0}
+button{border:0;border-radius:15px;padding:14px 16px;font-weight:750;font-size:15px;color:white;background:linear-gradient(100deg,#ff4d91,#a94eff);width:100%;cursor:pointer}
+button.secondary{background:#ffffff12;border:1px solid #ffffff20;margin:8px 0}
+input{width:100%;padding:13px;border-radius:13px;border:1px solid #ffffff25;background:#130f1b;color:white;margin:8px 0 12px;font-size:15px}
+.room{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid #ffffff12;gap:12px}
+.room button{width:auto;padding:10px 14px}.bottle-wrap{height:185px;display:grid;place-items:center}
+.bottle{font-size:105px;filter:drop-shadow(0 10px 16px #ff4d9166);display:inline-block;transform:rotate(-25deg);transition:transform 1.4s cubic-bezier(.15,.7,.15,1)}
+.bottle.spin{transform:rotate(1200deg)}.players{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.result{text-align:center;font-size:19px;font-weight:800;margin:10px 0;color:#ff9ac1}
+.hidden{display:none}.small{text-align:center;color:#9e91aa;font-size:12px;margin-top:22px}
+</style></head><body><main>
+<div class="top"><div class="logo">💋 KISS PARTY</div><div class="pill" id="hello">Привет!</div></div>
+<section id="home"><h1>Время знакомиться</h1><p>Собирай компанию, крути бутылочку и знакомься 💗</p>
+<div class="panel"><b>Создать игровую комнату</b><input id="roomTitle" maxlength="40" placeholder="Например, Вечер знакомств">
+<button onclick="createRoom()">🍾 Создать стол</button></div>
+<div class="panel"><b>Открытые комнаты</b><div id="rooms" class="muted" style="margin-top:12px">Загружаем комнаты…</div></div></section>
+<section id="game" class="hidden"><button class="secondary" onclick="goHome()">← Все комнаты</button>
+<div class="panel"><div class="muted">ИГРОВОЙ СТОЛ</div><h1 id="gameTitle" style="margin:5px 0"></h1>
+<div class="players" id="players"></div><div class="bottle-wrap"><div class="bottle" id="bottle">🍾</div></div>
+<div class="result" id="result">Кто следующий?</div><button onclick="spin()">Крутить бутылочку 💋</button>
+<p class="muted" id="roomHint">Ожидаем игроков…</p></div></section>
+<div class="small">Уважайте друг друга. Любое взаимодействие — только по взаимному желанию.</div>
+</main><script>
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const initData=tg?.initData||"";
+let roomId=null,refreshTimer=null;const headers={"Content-Type":"application/json","X-Telegram-Init-Data":initData};
+const $=id=>document.getElementById(id);
+async function api(path,opts={}){const r=await fetch("/api"+path,{...opts,headers:{...headers,...opts.headers}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||"Ошибка сервера");return d}
+function notify(msg){tg?.showAlert?tg.showAlert(msg):alert(msg)}
+async function boot(){if(!initData){$("hello").textContent="Открой через Telegram";$("rooms").textContent="Открой бота в Telegram и нажми «Играть».";return}
+try{const me=await api("/me");$("hello").textContent=me.first_name||"Игрок";await loadRooms()}catch(e){notify(e.message)}}
+async function loadRooms(){try{const rooms=await api("/rooms");$("rooms").innerHTML="";if(!rooms.length)$("rooms").textContent="Пока нет комнат. Создай первую!";
+rooms.forEach(r=>{const el=document.createElement("div");el.className="room";const info=document.createElement("div");const name=document.createElement("b");name.textContent=r.title;const sub=document.createElement("div");sub.className="muted";sub.textContent=`${r.players}/${r.max_players} игроков · ${r.owner}`;info.append(name,sub);const b=document.createElement("button");b.textContent="Войти";b.onclick=()=>joinRoom(r.id);el.append(info,b);$("rooms").append(el)})}catch(e){$("rooms").textContent=e.message}}
+async function createRoom(){try{const title=$("roomTitle").value.trim()||"Новая компания";const r=await api("/rooms",{method:"POST",body:JSON.stringify({title,max_players:8})});await joinRoom(r.id)}catch(e){notify(e.message)}}
+async function joinRoom(id){try{const s=await api(`/rooms/${id}/join`,{method:"POST"});roomId=id;showGame(s);if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(refreshRoom,3500)}catch(e){notify(e.message)}}
+function showGame(s){$("home").classList.add("hidden");$("game").classList.remove("hidden");$("gameTitle").textContent=s.title;renderPlayers(s)}
+function renderPlayers(s){$("players").innerHTML="";s.players.forEach(p=>{const el=document.createElement("span");el.className="player";el.textContent="💗 "+p.first_name;$("players").append(el)});$("roomHint").textContent=`${s.players.length} из ${s.max_players} игроков`}
+async function refreshRoom(){if(roomId)try{renderPlayers(await api(`/rooms/${roomId}`))}catch(e){}}
+async function spin(){if(!roomId)return;const bottle=$("bottle");bottle.classList.remove("spin");void bottle.offsetWidth;bottle.classList.add("spin");$("result").textContent="Бутылочка крутится…";
+try{const r=await api(`/rooms/${roomId}/spin`,{method:"POST"});setTimeout(()=>$("result").textContent="💋 Выбрана цель: "+(r.to_user.first_name||"Игрок"),1400)}catch(e){setTimeout(()=>$("result").textContent=e.message,500)}}
+function goHome(){if(refreshTimer)clearInterval(refreshTimer);roomId=null;$("game").classList.add("hidden");$("home").classList.remove("hidden");loadRooms()}
+boot();
+</script></body></html>
